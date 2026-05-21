@@ -42,6 +42,7 @@ const S = {
   responseText: '',
   thinkingText: '',
   thinkingDone: false,
+  streamError: null,
   streamingMsgId: null,
   chainContext: null,
   chainFromName: '',
@@ -281,6 +282,7 @@ function startStream() {
   S.responseText = '';
   S.thinkingText = '';
   S.thinkingDone = false;
+  S.streamError  = null;
   document.getElementById('runBtn').disabled = true;
 
   // task is now in the data attribute (input was already cleared by runAgent)
@@ -442,8 +444,15 @@ async function processStream(res) {
         }
 
         if (json.error) {
+          S.streamError = json.error;
           const bodyEl = document.getElementById(`chat-body-${S.streamingMsgId}`);
-          if (bodyEl) bodyEl.innerHTML += `<br><span style="color:var(--red)">Error: ${json.error}</span>`;
+          const rdot  = document.getElementById(`receipt-dot-${S.streamingMsgId}`);
+          const rtext = document.getElementById(`receipt-text-${S.streamingMsgId}`);
+          const t     = document.getElementById(`chat-time-${S.streamingMsgId}`);
+          if (bodyEl) bodyEl.innerHTML = `<div style="color:var(--red);padding:4px 0"><strong>⚠ Agent error:</strong> ${escHtml(json.error)}</div>`;
+          if (rdot)  { rdot.className = 'receipt-dot'; rdot.style.background = 'var(--red)'; rdot.style.animation = 'none'; }
+          if (rtext) rtext.innerHTML = `<span style="color:var(--red)">Request failed — see error above</span>`;
+          if (t)     t.textContent = 'failed';
         }
 
         // ── COLLABORATION: start ─────────────────────────────────────────
@@ -496,12 +505,15 @@ async function processStream(res) {
     }
   }
 
-  // Final render of primary response
+  // Final render — only replace body if we actually got text (don't wipe errors)
   const bodyEl = document.getElementById(`chat-body-${S.streamingMsgId}`);
-  if (bodyEl) bodyEl.innerHTML = marked.parse(S.responseText);
+  if (bodyEl && S.responseText.trim()) {
+    bodyEl.innerHTML = marked.parse(S.responseText);
+  }
 
   endStream();
-  saveToHistory();
+  if (!S.streamError) saveToHistory();
+  S.streamError = null;
 }
 
 function endStream() {
@@ -516,11 +528,15 @@ function endStream() {
     const timeEl = document.getElementById(`chat-time-${S.streamingMsgId}`);
     if (timeEl) timeEl.textContent = new Date().toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit' });
 
-    // Replace receipt banner with a compact "done" line
+    // Replace receipt banner with a compact summary line
     const receipt = document.getElementById(`receipt-${S.streamingMsgId}`);
     if (receipt) {
-      const words = S.responseText.trim().split(/\s+/).length;
-      receipt.innerHTML = `<span style="color:var(--green)">✓</span> <span style="color:var(--text3)">Response complete · ${words.toLocaleString()} words</span>`;
+      if (S.streamError) {
+        receipt.innerHTML = `<span style="color:var(--red)">✗ Failed</span> <span style="color:var(--text3)">— check your API key in .env</span>`;
+      } else {
+        const words = S.responseText.trim().split(/\s+/).length;
+        receipt.innerHTML = `<span style="color:var(--green)">✓</span> <span style="color:var(--text3)">Response complete · ${words.toLocaleString()} words</span>`;
+      }
       receipt.style.background = 'none';
       receipt.style.border = 'none';
       receipt.style.padding = '2px 0 6px 0';
