@@ -1,0 +1,133 @@
+name: Etsy & Gumroad Product Pipeline
+
+on:
+  schedule:
+    # Runs every Wednesday at 10:00 AM ET (15:00 UTC)
+    - cron: '0 15 * * 3'
+  workflow_dispatch:
+    inputs:
+      niche_focus:
+        description: 'Specific niche to research (optional)'
+        required: false
+        type: string
+      run_etsy:
+        description: 'Run Etsy pipeline'
+        type: boolean
+        default: true
+      run_gumroad:
+        description: 'Run Gumroad pipeline'
+        type: boolean
+        default: true
+
+jobs:
+  etsy-pipeline:
+    if: ${{ github.event.inputs.run_etsy != 'false' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Research Etsy Niches
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          NICHE="${{ github.event.inputs.niche_focus || 'Find the top 3 trending Etsy digital product niches this week for students and entrepreneurs. Specific product gaps, price points, and SEO opportunities.' }}"
+
+          claude -p "$(cat agents/12_etsy.md)
+
+          ## YOUR CURRENT TASK
+          $NICHE
+
+          Respond as this agent." \
+          --no-markdown > outputs/etsy/niche_research_$(date +%Y%m%d).md
+
+      - name: Generate Etsy Listings
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          RESEARCH=$(cat outputs/etsy/niche_research_$(date +%Y%m%d).md)
+
+          claude -p "$(cat agents/12_etsy.md)
+
+          ## NICHE RESEARCH
+          $RESEARCH
+
+          ## YOUR CURRENT TASK
+          Generate 3 complete, SEO-optimised Etsy product listings using the research above. Each listing: title (140 chars), full description (400+ words), 13 tags, price, thumbnail brief, and what's included. Copy-paste ready for Etsy seller dashboard.
+
+          Respond as this agent." \
+          --no-markdown > outputs/etsy/listings_$(date +%Y%m%d).md
+
+      - name: Commit Etsy outputs
+        run: |
+          git config --local user.email "atpp-ai@github-actions"
+          git config --local user.name "ATPP AI OS"
+          git add outputs/etsy/
+          git diff --staged --quiet || git commit -m "🛍 Etsy listings generated — $(date +%Y-%m-%d)"
+          git push
+
+  gumroad-pipeline:
+    if: ${{ github.event.inputs.run_gumroad != 'false' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Generate Gumroad Product Concept
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          claude -p "$(cat agents/13_gumroad.md)
+
+          ## YOUR CURRENT TASK
+          Create one high-value digital product concept for Gumroad targeting UK students or international student-athletes. Include: product name, price (£17–£97), complete outline, sales page headline, 3 bullet benefits, and 7-day launch plan.
+
+          Respond as this agent." \
+          --no-markdown > outputs/gumroad/product_concept_$(date +%Y%m%d).md
+
+      - name: Generate Launch Email Sequence
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          PRODUCT=$(cat outputs/gumroad/product_concept_$(date +%Y%m%d).md)
+
+          claude -p "$(cat agents/05_sales_funnel.md)
+
+          ## PRODUCT FROM GUMROAD AGENT
+          $PRODUCT
+
+          ## YOUR CURRENT TASK
+          Write a complete 5-email launch sequence for this product. Each email: subject line, preview text, full body copy, CTA. ATPP brand voice. Email 1 teaser, Emails 2–3 value, Email 4 urgency, Email 5 last call.
+
+          Respond as this agent." \
+          --no-markdown >> outputs/gumroad/product_concept_$(date +%Y%m%d).md
+
+      - name: Commit Gumroad outputs
+        run: |
+          git config --local user.email "atpp-ai@github-actions"
+          git config --local user.name "ATPP AI OS"
+          git add outputs/gumroad/
+          git diff --staged --quiet || git commit -m "💸 Gumroad product generated — $(date +%Y-%m-%d)"
+          git push

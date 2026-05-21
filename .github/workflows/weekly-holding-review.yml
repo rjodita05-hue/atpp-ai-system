@@ -1,0 +1,96 @@
+name: Weekly Holding Company Review
+
+on:
+  schedule:
+    # Every Friday at 6:00 PM ET (23:00 UTC)
+    - cron: '0 23 * * 5'
+  workflow_dispatch:
+    inputs:
+      yt_views:
+        description: 'YouTube views this week'
+        required: false
+        type: string
+      tt_views:
+        description: 'TikTok views this week'
+        required: false
+        type: string
+      revenue:
+        description: 'Total revenue this week ($)'
+        required: false
+        type: string
+      etsy_sales:
+        description: 'Etsy sales this week'
+        required: false
+        type: string
+      notable:
+        description: 'Notable events this week'
+        required: false
+        type: string
+
+jobs:
+  analytics-review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Run Multi-Business Analytics
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          mkdir -p outputs/strategies
+
+          claude -p "$(cat agents/09_analytics.md)
+
+          ## WEEKLY STATS
+          - YouTube views: ${{ github.event.inputs.yt_views || 'Not provided' }}
+          - TikTok views: ${{ github.event.inputs.tt_views || 'Not provided' }}
+          - Total revenue: \$${{ github.event.inputs.revenue || 'Not provided' }}
+          - Etsy sales: ${{ github.event.inputs.etsy_sales || 'Not provided' }}
+          - Notable events: ${{ github.event.inputs.notable || 'None' }}
+          - Week ending: $(date '+%B %d, %Y')
+
+          ## YOUR CURRENT TASK
+          Generate a complete cross-business performance report for Ryan's holding company: ATPP (content + consulting), Etsy (digital templates), Gumroad (digital products), and the Faceless Network. For each business: what worked, current bottleneck, #1 next action. End with total estimated revenue and the single highest-leverage move for next week.
+
+          Respond as this agent." \
+          --no-markdown > outputs/strategies/holding_review_$(date +%Y%m%d).md
+
+      - name: Run CEO Strategy
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          ANALYTICS=$(cat outputs/strategies/holding_review_$(date +%Y%m%d).md)
+
+          claude -p "$(cat agents/01_ceo_strategy.md)
+
+          ## ANALYTICS REPORT
+          $ANALYTICS
+
+          ## YOUR CURRENT TASK
+          Based on this week's analytics across the holding company, build a unified CEO strategy for next week. Allocate effort: what % of time goes to which business and why. Identify the single highest-leverage move across all businesses. What should be automated, what should be killed, what should be doubled down on? Executive format — tight, actionable, no fluff.
+
+          Respond as this agent." \
+          --no-markdown >> outputs/strategies/holding_review_$(date +%Y%m%d).md
+
+      - name: Commit review
+        run: |
+          git config --local user.email "atpp-ai@github-actions"
+          git config --local user.name "ATPP AI OS"
+          git add outputs/strategies/
+          git diff --staged --quiet || git commit -m "🏢 Holding company weekly review — $(date +%Y-%m-%d)" && git push
+
+      - name: Upload Review Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-holding-review-${{ github.run_number }}
+          path: outputs/strategies/holding_review_*.md
+          retention-days: 90

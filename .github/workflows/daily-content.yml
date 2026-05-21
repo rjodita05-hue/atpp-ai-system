@@ -1,0 +1,154 @@
+name: Daily Content Pipeline
+
+on:
+  schedule:
+    # Runs every weekday at 7:30 AM ET (12:30 UTC)
+    - cron: '30 12 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      topic_override:
+        description: 'Override topic (optional — leave blank for AI to decide)'
+        required: false
+        type: string
+      include_faceless:
+        description: 'Include faceless network scripts'
+        type: boolean
+        default: true
+
+jobs:
+  content-research:
+    runs-on: ubuntu-latest
+    outputs:
+      research_file: ${{ steps.set-output.outputs.file }}
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Run Content Research
+        id: research
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          TOPIC="${{ github.event.inputs.topic_override || 'Find the single best content topic for ATPP this week — highest viral potential for UK students or athletes considering HBCUs or US universities. Include full angle, target audience, and why it will perform.' }}"
+
+          mkdir -p outputs/scripts outputs/faceless
+
+          claude -p "$(cat agents/02_content_research.md)
+
+          ## YOUR CURRENT TASK
+          $TOPIC
+
+          Respond as this agent." \
+          --no-markdown > outputs/scripts/research_$(date +%Y%m%d).md
+
+      - name: Set output file
+        id: set-output
+        run: echo "file=outputs/scripts/research_$(date +%Y%m%d).md" >> $GITHUB_OUTPUT
+
+      - name: Commit research
+        run: |
+          git config --local user.email "atpp-ai@github-actions"
+          git config --local user.name "ATPP AI OS"
+          git add outputs/scripts/
+          git diff --staged --quiet || git commit -m "🔍 Content research — $(date +%Y-%m-%d)" && git push
+
+  youtube-script:
+    needs: content-research
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Generate YouTube Script
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          RESEARCH=$(cat ${{ needs.content-research.outputs.research_file }} 2>/dev/null || echo "Create a YouTube script for ATPP about HBCU recruiting for UK athletes.")
+
+          claude -p "$(cat agents/03_youtube.md)
+
+          ## CONTENT RESEARCH
+          $RESEARCH
+
+          ## YOUR CURRENT TASK
+          Write a complete YouTube script based on the research above. Include: title (A/B test 3 options), hook (first 15 seconds word-for-word), full script with timestamps, B-roll notes, CTA, and thumbnail brief. Sound exactly like Ryan.
+
+          Respond as this agent." \
+          --no-markdown > outputs/scripts/youtube_$(date +%Y%m%d).md
+
+      - name: Generate TikTok Repurposing
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          SCRIPT=$(cat outputs/scripts/youtube_$(date +%Y%m%d).md)
+
+          claude -p "$(cat agents/04_tiktok_shorts.md)
+
+          ## YOUTUBE SCRIPT
+          $SCRIPT
+
+          ## YOUR CURRENT TASK
+          Create 3 TikTok scripts (45–60 seconds each) by repurposing the YouTube script above. Each needs a different hook and angle. Also extract 1 YouTube Short (60 seconds). Format for vertical storytelling.
+
+          Respond as this agent." \
+          --no-markdown > outputs/scripts/tiktok_$(date +%Y%m%d).md
+
+      - name: Commit scripts
+        run: |
+          git config --local user.email "atpp-ai@github-actions"
+          git config --local user.name "ATPP AI OS"
+          git add outputs/scripts/
+          git diff --staged --quiet || git commit -m "🎥 YouTube + TikTok scripts — $(date +%Y-%m-%d)" && git push
+
+  faceless-scripts:
+    needs: content-research
+    if: ${{ github.event.inputs.include_faceless != 'false' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Generate Faceless Scripts
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          claude -p "$(cat agents/14_faceless.md)
+
+          ## YOUR CURRENT TASK
+          Generate 3 faceless short-form video scripts (45–60 seconds) for today. Topics: 1) personal finance, 2) AI productivity tool, 3) student side hustle or entrepreneurship. Each: hook, script, on-screen text cues, CTA. Written for voiceover. No personal references.
+
+          Respond as this agent." \
+          --no-markdown > outputs/faceless/scripts_$(date +%Y%m%d).md
+
+      - name: Commit faceless scripts
+        run: |
+          git config --local user.email "atpp-ai@github-actions"
+          git config --local user.name "ATPP AI OS"
+          git add outputs/faceless/
+          git diff --staged --quiet || git commit -m "🎭 Faceless scripts — $(date +%Y-%m-%d)" && git push

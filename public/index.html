@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ATPP AI OS</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<!-- ═══════════════════════════ COMMAND PALETTE ═══════════════════════════ -->
+<div id="cmdPalette" class="palette-overlay" style="display:none">
+  <div class="palette-box">
+    <input id="paletteInput" class="palette-input" placeholder="Search agents, quick tasks..." autocomplete="off">
+    <div id="paletteList" class="palette-list"></div>
+    <div class="palette-hint">↑↓ navigate · Enter select · Esc close</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ HEADER ═══════════════════════════════════ -->
+<header class="header">
+  <div class="header-left">
+    <div class="logo">
+      <span class="logo-flag">🇬🇧→🇺🇸</span>
+      <div>
+        <div class="logo-title">ATPP AI OS</div>
+        <div class="logo-sub">Across The Pond Playbook</div>
+      </div>
+    </div>
+    <nav class="tab-nav">
+      <button class="tab-btn active" data-tab="command" onclick="switchTab('command')">🖥 Command</button>
+      <button class="tab-btn" data-tab="businesses" onclick="switchTab('businesses')">🏢 Businesses</button>
+      <button class="tab-btn" data-tab="agents" onclick="switchTab('agents')">Agents</button>
+      <button class="tab-btn" data-tab="calendar" onclick="switchTab('calendar')">Calendar</button>
+      <button class="tab-btn" data-tab="analytics" onclick="switchTab('analytics')">Analytics</button>
+      <button class="tab-btn" data-tab="tracker" onclick="switchTab('tracker')">Tracker</button>
+      <button class="tab-btn" data-tab="integrations" onclick="switchTab('integrations')">🔌 Integrations</button>
+      <button class="tab-btn" data-tab="automations" onclick="switchTab('automations')">⚡ Auto-Pilot</button>
+    </nav>
+  </div>
+  <div class="header-right">
+    <button class="hbtn" onclick="openContextPanel()" title="Business Context">⚙ Context</button>
+    <button class="hbtn accent" onclick="openBriefingModal()" title="Daily Briefing">📋 Briefing</button>
+    <button class="hbtn" onclick="openAuditModal()" title="Weekly Audit">📊 Audit</button>
+    <button class="hbtn" onclick="toggleHistory()" id="histBtn" title="Output History">🕐 History</button>
+    <button class="hbtn icon" onclick="toggleTheme()" id="themeBtn" title="Toggle theme">🌙</button>
+  </div>
+</header>
+
+<!-- STATS BAR -->
+<div class="stats-bar" id="statsBar">
+  <span id="statsContent">No business context set — click ⚙ Context to set your stats</span>
+</div>
+
+<!-- ═══════════════════════════ MAIN LAYOUT ══════════════════════════════ -->
+<div class="main" id="mainLayout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <div class="sidebar-label">Agents</div>
+    </div>
+    <div id="agentList"></div>
+  </aside>
+
+  <!-- TAB CONTENT -->
+  <div class="content-area">
+
+    <!-- ── COMMAND CENTER TAB ── -->
+    <div id="tab-command" class="tab-view active">
+      <div class="cc-metrics">
+        <div class="cc-metric blue">
+          <span class="cc-metric-val" id="cc-agents-online">10</span>
+          <span class="cc-metric-label">Agents Online</span>
+        </div>
+        <div class="cc-metric">
+          <span class="cc-metric-val" id="cc-runs-today">0</span>
+          <span class="cc-metric-label">Runs Today</span>
+        </div>
+        <div class="cc-metric">
+          <span class="cc-metric-val" id="cc-runs-week">0</span>
+          <span class="cc-metric-label">Runs This Week</span>
+        </div>
+        <div class="cc-metric gold">
+          <span class="cc-metric-val" id="cc-revenue">$—</span>
+          <span class="cc-metric-label">Revenue / Mo</span>
+        </div>
+      </div>
+      <div class="cc-grid">
+        <div class="cc-panel cc-agents-panel">
+          <div class="cc-panel-header"><span class="live-dot"></span> Agent Status</div>
+          <div class="cc-agent-grid" id="cc-agent-grid">
+            <div class="cc-loading">Connecting…</div>
+          </div>
+        </div>
+        <div class="cc-panel cc-feed-panel">
+          <div class="cc-panel-header"><span class="live-dot"></span> Live Activity Feed</div>
+          <div class="cc-feed" id="cc-feed">
+            <div class="cc-feed-empty">No activity yet — automations will appear here in real-time</div>
+          </div>
+        </div>
+        <div class="cc-panel cc-memory-panel">
+          <div class="cc-panel-header">Ecosystem Memory</div>
+          <div class="cc-memory" id="cc-memory">
+            <div class="cc-memory-empty">No agent memory yet — run automations to populate</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── AGENTS TAB ── -->
+    <div id="tab-agents" class="tab-view">
+      <div class="workspace" id="workspace">
+
+        <!-- Pinned Briefing -->
+        <div id="pinnedBriefing" class="pinned-briefing" style="display:none">
+          <div class="pinned-header">
+            <span>📌 Today's Briefing</span>
+            <button onclick="unpinBriefing()">✕</button>
+          </div>
+          <div id="pinnedContent" class="pinned-content"></div>
+        </div>
+
+        <!-- Placeholder -->
+        <div id="placeholder" class="placeholder">
+          <div class="placeholder-icon">🏈</div>
+          <h2>ATPP AI Operating System</h2>
+          <p>Select an agent from the sidebar or press <kbd>Ctrl+K</kbd> to search</p>
+          <div class="placeholder-shortcuts">
+            <span><kbd>Ctrl+K</kbd> Command palette</span>
+            <span><kbd>Ctrl+B</kbd> Daily briefing</span>
+            <span><kbd>Ctrl+H</kbd> History</span>
+            <span><kbd>?</kbd> Shortcuts</span>
+          </div>
+        </div>
+
+        <!-- Active Agent View -->
+        <div id="activeView" style="display:none" class="active-view">
+          <div class="agent-header-bar">
+            <div class="agent-badge">
+              <span class="agent-badge-dot"></span>
+              <span id="activeName"></span>
+            </div>
+            <span id="activeDesc" class="active-desc"></span>
+          </div>
+
+          <!-- Quick Tasks -->
+          <div id="quickTasks" class="quick-tasks"></div>
+
+          <!-- Thread Meta Bar -->
+          <div class="thread-meta" id="threadMeta" style="display:none">
+            <div class="thread-meta-info">
+              <span class="thread-meta-dot"></span>
+              <span id="threadMsgCount"></span>
+            </div>
+            <button class="thread-clear-btn" id="threadClearBtn">🗑 Clear thread</button>
+          </div>
+
+          <!-- Chat Thread -->
+          <div class="chat-thread-wrap" id="chatThreadWrap">
+            <div class="chat-thread" id="chatThread">
+              <div class="chat-empty" id="chatEmpty">
+                <div class="chat-empty-icon">💬</div>
+                <p>Select a quick task above or type a prompt below</p>
+              </div>
+            </div>
+          </div>
+          <!-- Hidden compat elements used by briefing/audit/chain logic -->
+          <div id="responseContent" style="display:none"></div>
+          <span id="wordCountBadge" style="display:none"></span>
+
+          <!-- Input -->
+          <div class="input-card">
+            <div id="chainIndicator" class="chain-indicator" style="display:none">
+              <span>⛓ Chaining from: </span><span id="chainFrom"></span>
+              <button onclick="clearChain()">✕ Clear</button>
+            </div>
+            <textarea
+              id="taskInput"
+              class="task-input"
+              placeholder="Describe your task — be specific. Press Ctrl+Enter to run."
+              rows="3"
+              oninput="autoResize(this)"
+              onkeydown="handleKey(event)"
+            ></textarea>
+            <div class="input-footer">
+              <span class="input-hint">Ctrl+Enter to run</span>
+              <button class="run-btn" id="runBtn" onclick="runAgent()">Run Agent</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CALENDAR TAB ── -->
+    <div id="tab-calendar" class="tab-view">
+      <div class="tab-page">
+        <div class="tab-page-header">
+          <h2>Content Calendar</h2>
+          <div class="tab-page-actions">
+            <input id="calTheme" class="cal-theme-input" placeholder="Week theme (e.g. HBCU Recruitment)">
+            <button class="hbtn accent" onclick="generateWeekCalendar()">⚡ Generate Week</button>
+            <button class="hbtn" onclick="copyAllCaptions()">📋 Copy All</button>
+            <button class="hbtn" onclick="clearCalendar()">Clear</button>
+          </div>
+        </div>
+        <div class="calendar-grid" id="calendarGrid"></div>
+      </div>
+    </div>
+
+    <!-- ── ANALYTICS TAB ── -->
+    <div id="tab-analytics" class="tab-view">
+      <div class="tab-page">
+        <div class="tab-page-header">
+          <h2>Analytics Dashboard</h2>
+          <div class="tab-page-actions">
+            <button class="hbtn accent" onclick="openLogWeekModal()">+ Log This Week</button>
+            <button class="hbtn" onclick="sendToAnalyticsAgent()">Send to Analytics Agent →</button>
+          </div>
+        </div>
+        <div class="analytics-grid" id="analyticsGrid">
+          <div class="stat-cards" id="statCards"></div>
+          <div class="chart-row">
+            <div class="chart-card"><div class="chart-title">Audience Growth</div><canvas id="chartAudience"></canvas></div>
+            <div class="chart-card"><div class="chart-title">Email List Growth</div><canvas id="chartEmail"></canvas></div>
+          </div>
+          <div class="chart-row">
+            <div class="chart-card full"><div class="chart-title">Weekly Revenue</div><canvas id="chartRevenue"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TRACKER TAB ── -->
+    <div id="tab-tracker" class="tab-view">
+      <div class="tab-page">
+        <div class="tab-page-header">
+          <h2>Brand & Product Tracker</h2>
+        </div>
+        <div class="tracker-section">
+          <div class="tracker-header">
+            <h3>Brand Partnership Pipeline</h3>
+            <button class="hbtn accent" onclick="addPartnership()">+ Add Brand</button>
+          </div>
+          <div class="tracker-table-wrap">
+            <table class="tracker-table" id="partnershipTable">
+              <thead><tr>
+                <th>Brand</th><th>Contact</th><th>Date Reached</th>
+                <th>Status</th><th>Follow-up</th><th>Value ($)</th><th>Actions</th>
+              </tr></thead>
+              <tbody id="partnershipBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="tracker-section">
+          <div class="tracker-header">
+            <h3>Product Revenue Tracker</h3>
+            <button class="hbtn accent" onclick="addProduct()">+ Add Product</button>
+          </div>
+          <div class="tracker-table-wrap">
+            <table class="tracker-table" id="productTable">
+              <thead><tr>
+                <th>Product</th><th>Price ($)</th><th>Units Sold</th>
+                <th>Revenue ($)</th><th>Platform</th><th>Launch Date</th><th>Actions</th>
+              </tr></thead>
+              <tbody id="productBody"></tbody>
+              <tfoot><tr>
+                <td colspan="3"><strong>Total Revenue</strong></td>
+                <td id="totalRevenue" colspan="4"><strong>$0</strong></td>
+              </tr></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── BUSINESSES TAB ── -->
+    <div id="tab-businesses" class="tab-view">
+      <div class="tab-page biz-tab-page">
+        <div class="tab-page-header">
+          <div>
+            <h2>🏢 Holding Company</h2>
+            <span class="biz-subtitle">4 active businesses · AI-powered, continuously operating</span>
+          </div>
+          <div class="tab-page-actions">
+            <button class="hbtn" onclick="runAutomationFromBiz('holding-review')">📊 Run Holding Review</button>
+            <button class="hbtn accent" onclick="switchTab('automations')">⚡ Auto-Pilot →</button>
+          </div>
+        </div>
+        <div class="holding-stats-bar" id="holdingStatsBar">
+          <div class="holding-stat">
+            <span class="holding-stat-label">Total Revenue / Mo</span>
+            <span class="holding-stat-val gold" id="hs-revenue">$—</span>
+          </div>
+          <div class="holding-stat">
+            <span class="holding-stat-label">AI Agents</span>
+            <span class="holding-stat-val blue" id="hs-agents">14</span>
+          </div>
+          <div class="holding-stat">
+            <span class="holding-stat-label">Active Automations</span>
+            <span class="holding-stat-val green" id="hs-automations">—</span>
+          </div>
+          <div class="holding-stat">
+            <span class="holding-stat-label">Runs Today</span>
+            <span class="holding-stat-val" id="hs-runs">—</span>
+          </div>
+        </div>
+        <div class="biz-grid" id="bizGrid">
+          <div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--text3)">Loading businesses…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── INTEGRATIONS TAB ── -->
+    <div id="tab-integrations" class="tab-view">
+      <div class="tab-page">
+        <div class="tab-page-header">
+          <div>
+            <h2>🔌 Integrations</h2>
+            <span class="biz-subtitle">Connect your platforms — linked accounts power automated workflows</span>
+          </div>
+          <div class="tab-page-actions">
+            <span id="int-connected-count" class="int-summary-badge">Loading…</span>
+            <button class="hbtn" onclick="exportIntegrations()">⬇ Export Config</button>
+          </div>
+        </div>
+        <div class="int-page-body" id="intPageBody">
+          <div style="text-align:center;padding:60px;color:var(--text3)">Loading integrations…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── AUTOMATIONS TAB ── -->
+    <div id="tab-automations" class="tab-view">
+      <div class="tab-page auto-tab-page">
+        <div class="tab-page-header">
+          <div>
+            <h2>⚡ Auto-Pilot</h2>
+            <p class="auto-subtitle">Agents run automatically on schedule — no manual input needed.</p>
+          </div>
+          <div class="tab-page-actions">
+            <label class="master-toggle-wrap">
+              <span>All automations</span>
+              <label class="toggle"><input type="checkbox" id="masterToggle" onchange="toggleAllAutomations(this.checked)"><span class="toggle-slider"></span></label>
+            </label>
+            <button class="hbtn accent" onclick="openCreateAutoModal()">+ New</button>
+          </div>
+        </div>
+        <div class="auto-grid" id="autoGrid">
+          <div style="color:var(--text3);text-align:center;padding:60px;grid-column:1/-1">Loading automations…</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- HISTORY PANEL -->
+  <aside class="history-panel" id="historyPanel">
+    <div class="history-top">
+      <span class="history-title">History</span>
+      <button class="icon-btn" onclick="toggleHistory()">✕</button>
+    </div>
+    <div class="history-controls">
+      <input id="historySearch" class="history-search" placeholder="Search..." oninput="renderHistory()">
+      <select id="historyFilter" class="history-filter" onchange="renderHistory()">
+        <option value="">All agents</option>
+      </select>
+    </div>
+    <div id="historyList" class="history-list"></div>
+    <div class="history-footer">
+      <button class="hbtn danger" onclick="clearHistory()">Clear All</button>
+    </div>
+  </aside>
+</div>
+
+<!-- STATUS BAR -->
+<div class="status-bar">
+  <div class="status-left">
+    <span class="status-dot"></span>
+    <span id="clockEl"></span>
+    <span class="status-sep">·</span>
+    <span id="activeAgentStatus">No agent selected</span>
+  </div>
+  <div class="status-right">
+    <span id="statusWordCount"></span>
+    <span class="status-sep">·</span>
+    <span>ATPP AI OS v2.0</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ MOBILE BOTTOM NAV ════════════════════════ -->
+<nav class="mobile-nav">
+  <button onclick="switchTab('command')" data-tab="command" class="mobile-nav-btn active">🖥<span>Live</span></button>
+  <button onclick="switchTab('businesses')" data-tab="businesses" class="mobile-nav-btn">🏢<span>Biz</span></button>
+  <button onclick="switchTab('agents')" data-tab="agents" class="mobile-nav-btn">🤖<span>Agents</span></button>
+  <button onclick="switchTab('integrations')" data-tab="integrations" class="mobile-nav-btn">🔌<span>Links</span></button>
+  <button onclick="switchTab('automations')" data-tab="automations" class="mobile-nav-btn">⚡<span>Auto</span></button>
+</nav>
+
+<!-- ═══════════════════════════ MODALS ═══════════════════════════════════ -->
+
+<!-- Business Context Panel -->
+<div id="contextOverlay" class="overlay" style="display:none" onclick="closeContextPanel()"></div>
+<div id="contextPanel" class="slide-panel" style="display:none">
+  <div class="panel-header">
+    <span>⚙ Business Context</span>
+    <button onclick="closeContextPanel()">✕</button>
+  </div>
+  <div class="panel-body">
+    <p class="panel-desc">These stats are injected into every agent prompt so AI output is personalized to your current business stage.</p>
+    <div class="form-grid">
+      <div class="form-group"><label>YouTube Subscribers</label><input type="number" id="ctx_ytSubs" placeholder="e.g. 1200"></div>
+      <div class="form-group"><label>YouTube Views (this week)</label><input type="number" id="ctx_ytViews" placeholder="e.g. 4200"></div>
+      <div class="form-group"><label>TikTok Followers</label><input type="number" id="ctx_ttFollowers" placeholder="e.g. 8000"></div>
+      <div class="form-group"><label>TikTok Views (this week)</label><input type="number" id="ctx_ttViews" placeholder="e.g. 28000"></div>
+      <div class="form-group"><label>Email List Size</label><input type="number" id="ctx_emailList" placeholder="e.g. 450"></div>
+      <div class="form-group"><label>Monthly Revenue ($)</label><input type="number" id="ctx_revenue" placeholder="e.g. 320"></div>
+    </div>
+    <div class="form-group"><label>Active Products</label><input type="text" id="ctx_products" placeholder="HBCU Guide, NCAA Course..."></div>
+    <div class="form-group"><label>Current Campaign</label><input type="text" id="ctx_campaign" placeholder="e.g. Spring Recruitment Push"></div>
+    <div class="form-group"><label>Top Performing Content</label><input type="text" id="ctx_topContent" placeholder="Title + platform + views"></div>
+    <div class="form-group"><label>Next Product Launch</label><input type="text" id="ctx_nextLaunch" placeholder="Product name + date"></div>
+    <div class="form-group"><label>Priority This Week</label><input type="text" id="ctx_priority" placeholder="One sentence focus"></div>
+    <button class="primary-btn full-btn" onclick="saveBusinessContext()">Save Context</button>
+  </div>
+</div>
+
+<!-- Daily Briefing Modal -->
+<div id="briefingModal" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header"><h2>📋 Daily Briefing</h2><button onclick="closeModal('briefingModal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Today's Schedule</label>
+        <select id="briefSchedule" class="modal-select">
+          <option value="Regular day — classes and training">Regular day</option>
+          <option value="Classes + Practice (heavy schedule)">Classes + Practice</option>
+          <option value="Practice only (lighter schedule)">Practice only</option>
+          <option value="Game day — limited time">Game day</option>
+          <option value="Free day — maximum productivity time">Free day</option>
+          <option value="Exam week — minimal bandwidth">Exam week</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Additional Context (optional)</label>
+        <textarea id="briefContext" class="modal-textarea" placeholder="Anything specific about today..."></textarea>
+      </div>
+      <div class="modal-stats-preview" id="briefStatsPreview"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="cancel-btn" onclick="closeModal('briefingModal')">Cancel</button>
+      <button class="primary-btn" onclick="runBriefing()">Generate Briefing</button>
+    </div>
+  </div>
+</div>
+
+<!-- Weekly Audit Modal -->
+<div id="auditModal" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header"><h2>📊 Weekly Audit</h2><button onclick="closeModal('auditModal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>YouTube Views</label><input type="text" id="audit_ytViews" placeholder="e.g. 4,200"></div>
+        <div class="form-group"><label>TikTok Views</label><input type="text" id="audit_ttViews" placeholder="e.g. 28,000"></div>
+        <div class="form-group"><label>New Email Subscribers</label><input type="text" id="audit_emailSubs" placeholder="e.g. 47"></div>
+        <div class="form-group"><label>Revenue This Week ($)</label><input type="text" id="audit_revenue" placeholder="e.g. 320"></div>
+      </div>
+      <div class="form-group"><label>Notable Events</label><input type="text" id="audit_notable" placeholder="Viral video, brand inquiry, etc."></div>
+    </div>
+    <div class="modal-footer">
+      <button class="cancel-btn" onclick="closeModal('auditModal')">Cancel</button>
+      <button class="primary-btn" onclick="runAudit()">Run Audit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Agent Chain Modal -->
+<div id="chainModal" class="modal-overlay" style="display:none">
+  <div class="modal modal-sm">
+    <div class="modal-header"><h2>⛓ Chain to Agent</h2><button onclick="closeModal('chainModal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Send this output to:</label>
+        <select id="chainTarget" class="modal-select"></select>
+      </div>
+      <div class="form-group">
+        <label>What should that agent do with it?</label>
+        <textarea id="chainTask" class="modal-textarea" placeholder="e.g. 'Write a full script for the first topic'"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="cancel-btn" onclick="closeModal('chainModal')">Cancel</button>
+      <button class="primary-btn" onclick="executeChain()">Chain & Run</button>
+    </div>
+  </div>
+</div>
+
+<!-- Log Week Modal -->
+<div id="logWeekModal" class="modal-overlay" style="display:none">
+  <div class="modal modal-sm">
+    <div class="modal-header"><h2>+ Log This Week</h2><button onclick="closeModal('logWeekModal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label>Week of</label><input type="date" id="log_week"></div>
+      <div class="form-grid">
+        <div class="form-group"><label>YouTube Subscribers</label><input type="number" id="log_ytSubs"></div>
+        <div class="form-group"><label>TikTok Followers</label><input type="number" id="log_ttFollowers"></div>
+        <div class="form-group"><label>Email List</label><input type="number" id="log_emailList"></div>
+        <div class="form-group"><label>Revenue ($)</label><input type="number" id="log_revenue"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="cancel-btn" onclick="closeModal('logWeekModal')">Cancel</button>
+      <button class="primary-btn" onclick="logWeekData()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create Automation Modal -->
+<div id="createAutoModal" class="modal-overlay" style="display:none">
+  <div class="modal" style="width:560px">
+    <div class="modal-header"><h2>⚡ New Automation</h2><button onclick="closeModal('createAutoModal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Name</label><input type="text" id="new_name" placeholder="e.g. Morning Research Run"></div>
+        <div class="form-group"><label>Emoji</label><input type="text" id="new_emoji" placeholder="🤖" maxlength="2"></div>
+      </div>
+      <div class="form-group"><label>Description</label><input type="text" id="new_desc" placeholder="What does this automation do?"></div>
+      <div class="form-group">
+        <label>Schedule</label>
+        <select id="new_schedule" class="modal-select" onchange="updateCronPreview()">
+          <option value="0 8 * * 1-5">Mon–Fri at 8:00 AM</option>
+          <option value="0 9 * * 1">Monday at 9:00 AM</option>
+          <option value="0 9 * * 2">Tuesday at 9:00 AM</option>
+          <option value="0 9 * * 3">Wednesday at 9:00 AM</option>
+          <option value="0 9 * * 4">Thursday at 9:00 AM</option>
+          <option value="0 17 * * 5">Friday at 5:00 PM</option>
+          <option value="0 20 * * 0">Sunday at 8:00 PM</option>
+          <option value="0 7 1 * *">1st of month at 7:00 AM</option>
+          <option value="custom">Custom cron...</option>
+        </select>
+        <input type="text" id="new_cron_custom" class="modal-select" style="margin-top:6px;display:none" placeholder="Custom cron expression (e.g. 0 9 * * 1-5)">
+      </div>
+      <div class="form-group">
+        <label>Steps (agents run in sequence, each receives the previous output)</label>
+        <div id="autoStepsBuilder"></div>
+        <button class="hbtn" style="margin-top:8px" onclick="addAutoStep()">+ Add Step</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="cancel-btn" onclick="closeModal('createAutoModal')">Cancel</button>
+      <button class="primary-btn" onclick="createAutomation()">Create Automation</button>
+    </div>
+  </div>
+</div>
+
+<!-- View Auto Output Modal -->
+<div id="autoOutputModal" class="modal-overlay" style="display:none">
+  <div class="modal" style="width:700px;max-height:85vh">
+    <div class="modal-header"><h2 id="autoOutputTitle">Output</h2><button onclick="closeModal('autoOutputModal')">✕</button></div>
+    <div class="modal-body" style="padding:0">
+      <div id="autoOutputContent" class="response-body" style="padding:20px;min-height:300px;max-height:60vh"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="cancel-btn" onclick="copyAutoOutput()">Copy</button>
+      <button class="primary-btn" onclick="closeModal('autoOutputModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Keyboard Shortcuts Modal -->
+<div id="shortcutsModal" class="modal-overlay" style="display:none">
+  <div class="modal modal-sm">
+    <div class="modal-header"><h2>⌨ Keyboard Shortcuts</h2><button onclick="closeModal('shortcutsModal')">✕</button></div>
+    <div class="modal-body shortcuts-grid">
+      <div class="shortcut-item"><kbd>Ctrl+K</kbd><span>Command palette</span></div>
+      <div class="shortcut-item"><kbd>Ctrl+Enter</kbd><span>Run current agent</span></div>
+      <div class="shortcut-item"><kbd>Ctrl+H</kbd><span>Toggle history</span></div>
+      <div class="shortcut-item"><kbd>Ctrl+B</kbd><span>Daily briefing</span></div>
+      <div class="shortcut-item"><kbd>Ctrl+1–0</kbd><span>Switch to agent 1–10</span></div>
+      <div class="shortcut-item"><kbd>?</kbd><span>Show this modal</span></div>
+      <div class="shortcut-item"><kbd>Esc</kbd><span>Close any panel</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

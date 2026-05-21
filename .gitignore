@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Environment — contains your API key, never commit this
+.env
+
+# SSL certificates — auto-generated on server start, local only
+certs/
+
+# Runtime data (regenerated automatically)
+automations.json
+activity.json
+memory.json
+integrations.json
+conversations.json
+
+# Outputs (keep your agent outputs local or push selectively)
+outputs/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
